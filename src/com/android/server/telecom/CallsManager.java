@@ -5560,6 +5560,7 @@ public class CallsManager extends Call.ListenerBase
                 maybeShowErrorDialogOnDisconnect(call);
                 maybeHandleHandover(call, newState);
                 notifyCallStateChanged(call, oldState, newState);
+                mRinger.maybeVibrateForCallStateChange(call, oldState, newState);
             } else {
                 Log.i(this, "failed in setting the state to new state");
             }

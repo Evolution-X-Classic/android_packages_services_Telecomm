@@ -178,6 +178,30 @@ public class Ringer {
             255, // Vibrate full amplitude
     };
 
+    private static final long[] CALL_STATE_VIBRATION_PATTERN = {
+            0, // No delay before starting
+            100, // How long to vibrate
+    };
+
+    private static final int[] CALL_STATE_VIBRATION_AMPLITUDE = {
+            0, // No delay before starting
+            VibrationEffect.DEFAULT_AMPLITUDE,
+    };
+
+    private static final long[] CALL_WAITING_VIBRATION_PATTERN = {
+            0, // No delay before starting
+            200, // How long to vibrate
+            300, // How long to wait before vibrating again
+            500, // How long to vibrate
+    };
+
+    private static final int[] CALL_WAITING_VIBRATION_AMPLITUDE = {
+            0, // No delay before starting
+            VibrationEffect.DEFAULT_AMPLITUDE,
+            0, // No amplitude while waiting
+            VibrationEffect.DEFAULT_AMPLITUDE,
+    };
+
     /**
      * Indicates that vibration should be repeated at element 5 in the {@link #PULSE_AMPLITUDE} and
      * {@link #PULSE_PATTERN} arrays.  This means repetition will happen for the main ease-in/peak
@@ -193,6 +217,11 @@ public class Ringer {
 
     private static final VibrationAttributes VIBRATION_ATTRIBUTES =
             new VibrationAttributes.Builder().setUsage(VibrationAttributes.USAGE_RINGTONE).build();
+
+    private static final VibrationAttributes IN_CALL_VIBRATION_ATTRIBUTES =
+            new VibrationAttributes.Builder()
+                    .setUsage(VibrationAttributes.USAGE_NOTIFICATION)
+                    .build();
 
     private static VolumeShaper.Configuration mVolumeShaperConfig;
 
@@ -725,6 +754,9 @@ public class Ringer {
             mCallWaitingPlayer =
                     mPlayerFactory.createPlayer(call, InCallTonePlayer.TONE_CALL_WAITING);
             mCallWaitingPlayer.startTone();
+            if (mSystemSettingsUtil.isVibrateOnCallWaitingEnabled(mContext)) {
+                vibrateInCall(CALL_WAITING_VIBRATION_PATTERN, CALL_WAITING_VIBRATION_AMPLITUDE);
+            }
         }
     }
 
@@ -1028,6 +1060,38 @@ public class Ringer {
             VibrationEffectProxy vibrationEffectProxy) {
         return vibrationEffectProxy.createWaveform(SIMPLE_VIBRATION_PATTERN,
                 SIMPLE_VIBRATION_AMPLITUDE, REPEAT_SIMPLE_VIBRATION_AT);
+    }
+
+    /**
+     * Vibrates once when a call connects or disconnects, if the user enabled it.
+     */
+    public void maybeVibrateForCallStateChange(Call call, int oldState, int newState) {
+        // Conference participants are skipped so that only the conference itself vibrates.
+        if (call.isSelfManaged() || call.isExternalCall() || call.getParentCall() != null) {
+            return;
+        }
+
+        // An answered incoming call goes RINGING -> ANSWERED -> ACTIVE; only the first transition
+        // counts as connecting.
+        boolean isConnecting = (oldState == CallState.RINGING || oldState == CallState.DIALING)
+                && (newState == CallState.ANSWERED || newState == CallState.ACTIVE);
+        boolean isDisconnecting =
+                oldState == CallState.ACTIVE && newState == CallState.DISCONNECTED;
+
+        if ((isConnecting && mSystemSettingsUtil.isVibrateOnConnectEnabled(mContext))
+                || (isDisconnecting
+                        && mSystemSettingsUtil.isVibrateOnDisconnectEnabled(mContext))) {
+            vibrateInCall(CALL_STATE_VIBRATION_PATTERN, CALL_STATE_VIBRATION_AMPLITUDE);
+        }
+    }
+
+    private void vibrateInCall(long[] pattern, int[] amplitude) {
+        mAsyncTaskExecutor.execute(() -> {
+            if (mVibrator.hasVibrator()) {
+                mVibrator.vibrate(mVibrationEffectProxy.createWaveform(pattern, amplitude, -1),
+                        IN_CALL_VIBRATION_ATTRIBUTES);
+            }
+        });
     }
 
     public void startVibratingForOutgoingCallActive() {

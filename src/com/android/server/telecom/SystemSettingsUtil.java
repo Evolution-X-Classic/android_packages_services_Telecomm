@@ -16,6 +16,7 @@
 
 package com.android.server.telecom;
 
+import android.app.ActivityManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.media.AudioManager;
@@ -81,6 +82,10 @@ public class SystemSettingsUtil {
     private static final String RAMPING_RINGER_AUDIO_COUPLED_VIBRATION_ENABLED =
             "ramping_ringer_audio_coupled_vibration_enabled";
 
+    // These keys are @hide in Settings.System and not part of the module API surface.
+    private static final String VIBRATE_ON_CONNECT = "vibrate_on_connect";
+    private static final String VIBRATE_ON_DISCONNECT = "vibrate_on_disconnect";
+    private static final String VIBRATE_ON_CALLWAITING = "vibrate_on_callwaiting";
 
     /**
      * Determines if the primary "vibration" toggle is on in the system settings (see Settings -->
@@ -132,6 +137,23 @@ public class SystemSettingsUtil {
                     isVibrationEnabledDueToDeprecatedSetting);
         }
         return isVibrationEnabledDueToIntensity && isVibrationEnabled(context);
+    }
+
+    public boolean isVibrateOnConnectEnabled(Context context) {
+        return isEnabledForCurrentUser(context, VIBRATE_ON_CONNECT);
+    }
+
+    public boolean isVibrateOnDisconnectEnabled(Context context) {
+        return isEnabledForCurrentUser(context, VIBRATE_ON_DISCONNECT);
+    }
+
+    public boolean isVibrateOnCallWaitingEnabled(Context context) {
+        return isEnabledForCurrentUser(context, VIBRATE_ON_CALLWAITING);
+    }
+
+    private boolean isEnabledForCurrentUser(Context context, String name) {
+        return mSystemSettingsReader.getIntForUser(context, name, 0,
+                ActivityManager.getCurrentUser()) == 1;
     }
 
     public boolean isRampingRingerEnabled(Context context) {
